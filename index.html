@@ -1,0 +1,1213 @@
+
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D 毛絨公仔派利是・學祝賀詞</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Three.js 與 Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 載入圓潤可愛的中文字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #fff1f2 0%, #ffe4e6 45%, #fecdd3 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            touch-action: none;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.75) translateY(20px); opacity: 0; }
+            70% { transform: scale(1.04) translateY(-4px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+        @keyframes floatScore {
+            0% { transform: translate(-50%, 0) scale(0.8); opacity: 1; }
+            100% { transform: translate(-50%, -95px) scale(1.25); opacity: 0; }
+        }
+        .score-float {
+            position: fixed;
+            pointer-events: none;
+            z-index: 40;
+            animation: floatScore 1.1s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D 遊戲舞台容器 -->
+    <div id="canvas-container"></div>
+
+    <!-- 頂部狀態欄：積分與功能按鈕 -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex items-center justify-between gap-2 pointer-events-none">
+        <!-- 左上角：利是積分與已學句數 -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <div class="h-11 sm:h-12 min-w-[116px] sm:min-w-[144px] bg-white/95 backdrop-blur-md border-2 border-amber-400 rounded-2xl px-3.5 shadow-lg flex items-center gap-2 whitespace-nowrap">
+                <span class="text-lg sm:text-xl leading-none shrink-0">🧧</span>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-xs sm:text-sm font-bold text-rose-700 leading-none">利是積分</span>
+                    <span id="score-display" class="text-sm sm:text-base font-black text-red-600 leading-none tabular-nums">0</span>
+                </div>
+            </div>
+            <div class="h-11 sm:h-12 min-w-[104px] sm:min-w-[128px] bg-white/95 backdrop-blur-md border-2 border-rose-300 rounded-2xl px-3.5 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+                <span class="text-lg sm:text-xl leading-none shrink-0">🎓</span>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-xs sm:text-sm font-bold text-rose-700 leading-none">祝賀詞</span>
+                    <span id="learned-display" class="text-sm sm:text-base font-black text-rose-800 leading-none tabular-nums">0 / 8</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右上角：更換原圖、聲音開關與祝賀詞圖鑑 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <button onclick="document.getElementById('image-upload-input').click()" class="h-11 sm:h-12 bg-white/95 hover:bg-amber-50 active:scale-95 transition border-2 border-amber-300 rounded-2xl px-3 shadow-lg flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-amber-800 whitespace-nowrap" title="上傳自己的四格公仔原圖">
+                <span class="text-base leading-none">🖼️</span>
+        <!-- 右上角：聲音開關與祝賀詞圖鑑 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <button id="btn-sound" onclick="toggleSound()" class="h-11 sm:h-12 bg-white/95 hover:bg-rose-50 active:scale-95 transition border-2 border-rose-300 rounded-2xl px-3 shadow-lg flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold text-rose-800 whitespace-nowrap">
+                <span id="sound-icon" class="text-base leading-none">🔊</span>
+                <span id="sound-text" class="hidden sm:inline leading-none">音效開</span>
+            </button>
+            <button onclick="openCollectionModal()" class="h-11 sm:h-12 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 transition border-2 border-amber-200 rounded-2xl px-3.5 shadow-lg flex items-center justify-center gap-1.5 text-xs sm:text-sm font-black text-white whitespace-nowrap">
+                <span class="text-base leading-none">🏮</span>
+                <span class="leading-none">圖鑑</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 頂部操作小提示 -->
+    <div id="hint-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none transition-opacity duration-500">
+        <div class="bg-rose-600/90 text-white text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full shadow-md whitespace-nowrap">
+            👆 點擊公仔派利是，或按「下一頁」切換角色！
+        </div>
+    </div>
+
+    <!-- 底部整齊分頁控制卡片（每次專注顯示一隻公仔） -->
+    <footer class="fixed bottom-4 left-0 right-0 z-20 px-4 flex flex-col items-center pointer-events-none">
+        <div class="w-full max-w-md bg-white/95 backdrop-blur-md border-2 border-amber-300 rounded-3xl p-3.5 shadow-2xl flex flex-col items-center gap-3 pointer-events-auto">
+            <!-- 上排：上一頁 / 當前公仔名稱與頁碼 / 下一頁 -->
+            <div class="w-full flex items-center justify-between gap-2">
+                <button id="btn-prev-doll" onclick="changeDollPage(-1)" class="bg-rose-100 hover:bg-rose-200 active:scale-95 transition text-rose-800 font-black px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center gap-1 shadow-sm">
+                    <span>⬅️</span>
+                    <span>上一頁</span>
+                </button>
+
+                <div class="flex flex-col items-center text-center">
+                    <div id="current-doll-title" class="text-base sm:text-lg font-black text-rose-900 flex items-center gap-1.5">
+                        <span>🐑</span>
+                        <span>金色捲毛羊</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-1">
+                        <span id="page-indicator" class="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">1 / 4</span>
+                        <div id="page-dots" class="flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-rose-600 scale-125"></span>
+                            <span class="w-2 h-2 rounded-full bg-rose-200"></span>
+                            <span class="w-2 h-2 rounded-full bg-rose-200"></span>
+                            <span class="w-2 h-2 rounded-full bg-rose-200"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="btn-next-doll" onclick="changeDollPage(1)" class="bg-rose-100 hover:bg-rose-200 active:scale-95 transition text-rose-800 font-black px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm flex items-center gap-1 shadow-sm">
+                    <span>下一頁</span>
+                    <span>➡️</span>
+                </button>
+            </div>
+
+            <!-- 下排：主派利是大按鈕 -->
+            <button id="btn-current-packet" onclick="triggerCurrentDoll()" class="w-full bg-gradient-to-b from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 active:scale-95 transition-all text-amber-200 border-2 border-amber-300 rounded-2xl py-3 px-6 shadow-lg flex items-center justify-center gap-2 text-base sm:text-lg font-black tracking-wider">
+                <span class="text-2xl">🧧</span>
+                <span>向牠逗利是 (+100分)</span>
+            </button>
+        </div>
+    </footer>
+
+    <!-- 拆利是＆學習祝賀詞彈窗 -->
+    <div id="blessing-modal" class="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-red-600 via-red-700 to-rose-900 border-4 border-amber-300 rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl relative animate-pop-in">
+            <!-- 頂部利是封蓋裝飾 -->
+            <div class="w-16 h-16 mx-auto -mt-12 mb-2 bg-amber-400 border-4 border-red-700 rounded-full flex items-center justify-center shadow-lg text-3xl">
+                福
+            </div>
+
+            <div id="modal-doll-tag" class="inline-block bg-amber-300/20 border border-amber-300/50 text-amber-200 text-xs font-bold px-3 py-1 rounded-full mb-2">
+                🐑 金色捲毛羊 派利是！
+            </div>
+
+            <div class="text-amber-300 font-black text-lg mb-3">
+                恭喜獲得 <span class="text-2xl text-white">+100</span> 利是積分！
+            </div>
+
+            <!-- 祝賀詞卡片 -->
+            <div class="bg-amber-50 rounded-2xl p-4 border-2 border-amber-300 shadow-inner mb-4">
+                <div class="text-xs font-bold text-rose-500 mb-1">✨ 今日學一句祝賀詞 ✨</div>
+                <div id="blessing-phrase" class="text-3xl font-black text-red-700 tracking-widest mb-1">
+                    恭喜發財
+                </div>
+                <div id="blessing-jyutping" class="text-xs font-bold text-amber-700 bg-amber-200/70 inline-block px-2.5 py-0.5 rounded-full mb-2">
+                    gung1 hei2 faat3 coi4
+                </div>
+                <p id="blessing-meaning" class="text-xs sm:text-sm text-stone-700 font-medium leading-relaxed">
+                    祝願新一年財源廣進、事事順利！
+                </p>
+            </div>
+
+            <!-- 語音重播與繼續按鈕 -->
+            <div class="flex flex-col gap-2.5">
+                <button onclick="speakCurrentBlessing()" class="w-full bg-amber-400 hover:bg-amber-300 active:scale-95 transition text-red-900 font-black py-3 rounded-2xl shadow-md flex items-center justify-center gap-2 text-sm sm:text-base">
+                    <span class="text-xl">🗣️</span>
+                    <span>再聽一次粵語讀音</span>
+                </button>
+                <button onclick="closeBlessingModal()" class="w-full bg-white/15 hover:bg-white/25 active:scale-95 transition text-white font-bold py-2.5 rounded-2xl text-sm">
+                    收下利是，繼續逗利是！
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 祝賀詞學習圖鑑彈窗 -->
+    <div id="collection-modal" class="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-amber-50 border-4 border-amber-400 rounded-3xl max-w-md w-full max-h-[82vh] flex flex-col shadow-2xl animate-pop-in overflow-hidden">
+            <div class="bg-gradient-to-r from-red-600 to-rose-700 p-4 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🏮</span>
+                    <div>
+                        <h2 class="font-black text-base sm:text-lg leading-tight">新年祝賀詞學習圖鑑</h2>
+                        <p class="text-xs text-amber-200">點擊任何一句可隨時聆聽發音</p>
+                    </div>
+                </div>
+                <button onclick="closeCollectionModal()" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-black">✕</button>
+            </div>
+
+            <div id="collection-list" class="p-4 overflow-y-auto space-y-2.5 flex-1">
+                <!-- 由 JavaScript 動態生成祝賀詞列表 -->
+            </div>
+
+            <div class="p-3 bg-amber-100/80 border-t border-amber-200 text-center">
+                <button onclick="closeCollectionModal()" class="bg-red-600 hover:bg-red-500 text-white font-black px-8 py-2.5 rounded-2xl text-sm shadow">
+                    返回 3D 舞台
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 新年祝賀詞與角色資料庫
+        // ==========================================
+        const BLESSINGS = [
+            { id: 1, phrase: "恭喜發財", jyutping: "gung1 hei2 faat3 coi4", meaning: "祝願新一年財源滾滾來、生活富足！", dollIndex: 0 },
+            { id: 2, phrase: "利是逗來", jyutping: "lei6 si6 dau6 loi4", meaning: "新年見面講好說話，開心逗利是！", dollIndex: 0 },
+            { id: 3, phrase: "學業進步", jyutping: "hok6 jip6 zeon3 bou6", meaning: "祝願讀書聰明伶俐、成績節節上升！", dollIndex: 1 },
+            { id: 4, phrase: "聰明伶俐", jyutping: "cung1 ming4 ling4 lei6", meaning: "祝福小朋友腦筋靈活、人見人愛！", dollIndex: 1 },
+            { id: 5, phrase: "身體健康", jyutping: "san1 tai2 gin6 hong1", meaning: "祝願大人小朋友都壯健平安、活力十足！", dollIndex: 2 },
+            { id: 6, phrase: "龍馬精神", jyutping: "lung4 maa5 zing1 san4", meaning: "祝福每天都像龍和馬一樣精神飽滿！", dollIndex: 2 },
+            { id: 7, phrase: "心想事成", jyutping: "sam1 soeng2 si6 sing4", meaning: "祝願心中所有美好願望都能順利實現！", dollIndex: 3 },
+            { id: 8, phrase: "笑口常開", jyutping: "siu3 hau2 soeng4 hoi1", meaning: "祝福每天都開開心心、笑容滿面！", dollIndex: 3 }
+        ];
+
+        const DOLL_NAMES = ["金色捲毛羊", "藍方塊君", "粉紅雪球", "紫心蝴蝶結"];
+        const DOLL_EMOJIS = ["🐑", "🤓", "🩷", "💜"];
+
+        let gameState = {
+            score: 0,
+            learnedSet: new Set(),
+            soundEnabled: true,
+            currentBlessing: BLESSINGS[0],
+            currentDollIndex: 0
+        };
+
+        // ==========================================
+        // 2. 喜慶音效 (Tone.js) 與粵語語音朗讀
+        // ==========================================
+        let synth = null;
+        let bellSynth = null;
+
+        async function initAudio() {
+            if (!gameState.soundEnabled) return;
+            try {
+                if (typeof Tone !== 'undefined') {
+                    if (Tone.context.state !== 'running') {
+                        await Tone.start();
+                    }
+                    if (!synth) {
+                        synth = new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: "triangle" },
+                            envelope: { attack: 0.02, decay: 0.15, sustain: 0.2, release: 0.5 }
+                        }).toDestination();
+                        synth.volume.value = -6;
+                    }
+                    if (!bellSynth) {
+                        bellSynth = new Tone.MetalSynth({
+                            frequency: 420,
+                            envelope: { attack: 0.005, decay: 0.35, release: 0.2 },
+                            harmonicity: 5.1,
+                            modulationIndex: 16,
+                            resonance: 4000,
+                            octaves: 1.5
+                        }).toDestination();
+                        bellSynth.volume.value = -14;
+                    }
+                }
+            } catch (err) {
+                // 忽略瀏覽器音效自動播放限制錯誤
+            }
+        }
+
+        function playCelebrationSound() {
+            if (!gameState.soundEnabled) return;
+            initAudio().then(() => {
+                if (!synth) return;
+                const now = Tone.now();
+                synth.triggerAttackRelease("C5", "16n", now);
+                synth.triggerAttackRelease("E5", "16n", now + 0.08);
+                synth.triggerAttackRelease("G5", "16n", now + 0.16);
+                synth.triggerAttackRelease("C6", "8n", now + 0.24);
+                if (bellSynth) bellSynth.triggerAttackRelease("16n", now + 0.24);
+            });
+        }
+
+        function playBounceSound() {
+            if (!gameState.soundEnabled) return;
+            initAudio().then(() => {
+                if (!synth) return;
+                const now = Tone.now();
+                synth.triggerAttackRelease("G4", "32n", now);
+                synth.triggerAttackRelease("C5", "16n", now + 0.05);
+            });
+        }
+
+        function speakText(text) {
+            if (!gameState.soundEnabled || !('speechSynthesis' in window)) return;
+            try {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                const voices = window.speechSynthesis.getVoices();
+                const hkVoice = voices.find(v => v.lang.includes('zh-HK') || v.lang.includes('yue')) ||
+                                voices.find(v => v.lang.includes('zh-TW')) ||
+                                voices.find(v => v.lang.includes('zh'));
+                if (hkVoice) utterance.voice = hkVoice;
+                utterance.lang = hkVoice ? hkVoice.lang : 'zh-HK';
+                utterance.rate = 0.92;
+                utterance.pitch = 1.12;
+                window.speechSynthesis.speak(utterance);
+            } catch (e) {
+                // 忽略語音 API 異常
+            }
+        }
+
+        function speakCurrentBlessing() {
+            if (gameState.currentBlessing) {
+                speakText(`${gameState.currentBlessing.phrase}！`);
+            }
+        }
+
+        function toggleSound() {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const text = document.getElementById('sound-text');
+            if (gameState.soundEnabled) {
+                icon.textContent = "🔊";
+                text.textContent = "音效開";
+                playBounceSound();
+            } else {
+                icon.textContent = "🔇";
+                text.textContent = "已靜音";
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        // ==========================================
+        // 3. 原圖繪製、裁切與色彩客製化
+        // ==========================================
+        // 內建高精細四隻可愛公仔原畫（金色捲毛羊、藍方塊眼鏡君、粉紅雪球、紫心蝴蝶結）
+        function createDefaultFourDollsCanvas() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1600;
+            canvas.height = 520;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 共用繪製可愛臉蛋與紅封袋輔助函數
+            function drawCuteFace(cx, cy, eyeDist = 42, hasBlush = true) {
+                // 腮紅
+                if (hasBlush) {
+                    ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+                    ctx.beginPath();
+                    ctx.ellipse(cx - eyeDist - 12, cy + 16, 15, 9, 0, 0, Math.PI * 2);
+                    ctx.ellipse(cx + eyeDist + 12, cy + 16, 15, 9, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                // 黑亮大眼睛
+                [-eyeDist, eyeDist].forEach(dx => {
+                    ctx.fillStyle = '#291d1e';
+                    ctx.beginPath();
+                    ctx.arc(cx + dx, cy, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 眼睛高光
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(cx + dx - 4, cy - 5, 5, 0, Math.PI * 2);
+                    ctx.arc(cx + dx + 4, cy + 4, 2.3, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                // 微笑嘴巴
+                ctx.strokeStyle = '#7f1d1d';
+                ctx.lineWidth = 4.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(cx, cy + 10, 11, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+            }
+
+            function drawRedEnvelope(cx, cy, tilt = 0) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(tilt);
+                // 利是封陰影
+                ctx.fillStyle = 'rgba(127, 29, 29, 0.25)';
+                ctx.beginPath();
+                ctx.roundRect(-34, -44, 72, 92, 12);
+                ctx.fill();
+                // 紅封本體
+                const grad = ctx.createLinearGradient(-36, -46, 36, 46);
+                grad.addColorStop(0, '#ef4444');
+                grad.addColorStop(1, '#b91c1c');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(-36, -46, 72, 92, 12);
+                ctx.fill();
+                // 金邊框
+                ctx.strokeStyle = '#fde047';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                // 封口弧線
+                ctx.beginPath();
+                ctx.moveTo(-34, -22);
+                ctx.quadraticCurveTo(0, -4, 34, -22);
+                ctx.stroke();
+                // 中央「福」字金圓章
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(0, 6, 17, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#991b1b';
+                ctx.font = '900 18px "Noto Sans TC", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('福', 0, 7);
+                ctx.restore();
+            }
+
+            // --- 第 1 隻：金色捲毛羊 (x: 200) ---
+            {
+                const cx = 200;
+                // 雙耳
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.ellipse(cx - 95, 165, 34, 52, 0.35, 0, Math.PI * 2);
+                ctx.ellipse(cx + 95, 165, 34, 52, -0.35, 0, Math.PI * 2);
+                ctx.fill();
+                // 身體
+                const bodyGrad = ctx.createRadialGradient(cx - 25, 290, 20, cx, 330, 130);
+                bodyGrad.addColorStop(0, '#fef08a');
+                bodyGrad.addColorStop(0.6, '#fbbf24');
+                bodyGrad.addColorStop(1, '#d97706');
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.ellipse(cx, 355, 108, 95, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // 頭部
+                const headGrad = ctx.createRadialGradient(cx - 20, 165, 15, cx, 195, 110);
+                headGrad.addColorStop(0, '#fef9c3');
+                headGrad.addColorStop(0.55, '#fcd34d');
+                headGrad.addColorStop(1, '#f59e0b');
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.ellipse(cx, 200, 102, 88, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // 頭頂蓬鬆羊毛雲朵
+                ctx.fillStyle = '#fef3c7';
+                [[-48, 122, 28], [-16, 114, 32], [18, 114, 32], [50, 122, 28]].forEach(([dx, y, r]) => {
+                    ctx.beginPath();
+                    ctx.arc(cx + dx, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                drawCuteFace(cx, 205, 40);
+                drawRedEnvelope(cx, 355, -0.05);
+                // 雙手抱住利是
+                ctx.fillStyle = '#fbbf24';
+                ctx.beginPath();
+                ctx.ellipse(cx - 46, 355, 22, 16, 0.2, 0, Math.PI * 2);
+                ctx.ellipse(cx + 46, 355, 22, 16, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+                // 雙腳
+                ctx.fillStyle = '#d97706';
+                ctx.beginPath();
+                ctx.ellipse(cx - 45, 444, 26, 15, 0, 0, Math.PI * 2);
+                ctx.ellipse(cx + 45, 444, 26, 15, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // --- 第 2 隻：藍方塊眼鏡君 (x: 600) ---
+            {
+                const cx = 600;
+                // 身體
+                const bodyGrad = ctx.createLinearGradient(cx - 85, 270, cx + 85, 445);
+                bodyGrad.addColorStop(0, '#93c5fd');
+                bodyGrad.addColorStop(1, '#3b82f6');
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.roundRect(cx - 82, 275, 164, 162, 42);
+                ctx.fill();
+                // 方圓頭部
+                const headGrad = ctx.createLinearGradient(cx - 95, 105, cx + 95, 285);
+                headGrad.addColorStop(0, '#bfdbfe');
+                headGrad.addColorStop(0.5, '#60a5fa');
+                headGrad.addColorStop(1, '#2563eb');
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.roundRect(cx - 96, 105, 192, 176, 44);
+                ctx.fill();
+
+                drawCuteFace(cx, 195, 44);
+                // 黑框圓眼鏡
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                ctx.arc(cx - 44, 195, 31, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(cx + 44, 195, 31, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(cx - 13, 195);
+                ctx.lineTo(cx + 13, 195);
+                ctx.stroke();
+
+                // 紅色煲呔
+                ctx.fillStyle = '#e11d48';
+                ctx.beginPath();
+                ctx.moveTo(cx, 286);
+                ctx.lineTo(cx - 34, 268);
+                ctx.lineTo(cx - 34, 304);
+                ctx.closePath();
+                ctx.moveTo(cx, 286);
+                ctx.lineTo(cx + 34, 268);
+                ctx.lineTo(cx + 34, 304);
+                ctx.closePath();
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(cx, 286, 11, 0, Math.PI * 2);
+                ctx.fill();
+
+                drawRedEnvelope(cx, 368, 0.06);
+                // 雙手與雙腳
+                ctx.fillStyle = '#60a5fa';
+                ctx.beginPath();
+                ctx.ellipse(cx - 48, 368, 20, 15, 0.15, 0, Math.PI * 2);
+                ctx.ellipse(cx + 48, 368, 20, 15, -0.15, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#1d4ed8';
+                ctx.beginPath();
+                ctx.ellipse(cx - 44, 442, 26, 14, 0, 0, Math.PI * 2);
+                ctx.ellipse(cx + 44, 442, 26, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // --- 第 3 隻：粉紅雪球 (x: 1000) ---
+            {
+                const cx = 1000;
+                // 頭頂小紅結天線
+                ctx.strokeStyle = '#e11d48';
+                ctx.lineWidth = 7;
+                ctx.beginPath();
+                ctx.arc(cx - 12, 102, 11, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(cx + 12, 102, 11, 0, Math.PI * 2);
+                ctx.stroke();
+                // 身體雪球
+                const bodyGrad = ctx.createRadialGradient(cx - 25, 295, 20, cx, 340, 130);
+                bodyGrad.addColorStop(0, '#ffe4e6');
+                bodyGrad.addColorStop(0.55, '#fda4af');
+                bodyGrad.addColorStop(1, '#f43f5e');
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.ellipse(cx, 348, 112, 102, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // 頭部雪球
+                const headGrad = ctx.createRadialGradient(cx - 20, 165, 15, cx, 195, 95);
+                headGrad.addColorStop(0, '#fff1f2');
+                headGrad.addColorStop(0.6, '#fecdd3');
+                headGrad.addColorStop(1, '#fb7185');
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.ellipse(cx, 192, 88, 76, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                drawCuteFace(cx, 194, 34);
+                drawRedEnvelope(cx, 352, -0.04);
+                // 粉紅小手
+                ctx.fillStyle = '#fecdd3';
+                ctx.beginPath();
+                ctx.ellipse(cx - 46, 352, 22, 15, 0.2, 0, Math.PI * 2);
+                ctx.ellipse(cx + 46, 352, 22, 15, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // --- 第 4 隻：紫心蝴蝶結 (x: 1400) ---
+            {
+                const cx = 1400;
+                // 身體
+                const bodyGrad = ctx.createRadialGradient(cx - 25, 300, 20, cx, 345, 125);
+                bodyGrad.addColorStop(0, '#e9d5ff');
+                bodyGrad.addColorStop(0.6, '#c084fc');
+                bodyGrad.addColorStop(1, '#9333ea');
+                ctx.fillStyle = bodyGrad;
+                ctx.beginPath();
+                ctx.ellipse(cx, 352, 106, 96, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // 頭部
+                const headGrad = ctx.createRadialGradient(cx - 20, 175, 15, cx, 205, 100);
+                headGrad.addColorStop(0, '#f3e8ff');
+                headGrad.addColorStop(0.6, '#d8b4fe');
+                headGrad.addColorStop(1, '#a855f7');
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.ellipse(cx, 206, 96, 84, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 頭頂大粉紅蝴蝶結
+                ctx.fillStyle = '#f472b6';
+                ctx.beginPath();
+                ctx.ellipse(cx - 34, 116, 32, 22, -0.35, 0, Math.PI * 2);
+                ctx.ellipse(cx + 34, 116, 32, 22, 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ec4899';
+                ctx.beginPath();
+                ctx.arc(cx, 118, 15, 0, Math.PI * 2);
+                ctx.fill();
+
+                drawCuteFace(cx, 210, 38);
+                // 胸前立體愛心
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath();
+                ctx.moveTo(cx, 322);
+                ctx.bezierCurveTo(cx - 28, 298, cx - 34, 332, cx, 346);
+                ctx.bezierCurveTo(cx + 34, 332, cx + 28, 298, cx, 322);
+                ctx.fill();
+
+                drawRedEnvelope(cx, 382, 0.04);
+                // 雙手與粉紅雙腳
+                ctx.fillStyle = '#d8b4fe';
+                ctx.beginPath();
+                ctx.ellipse(cx - 46, 380, 21, 15, 0.2, 0, Math.PI * 2);
+                ctx.ellipse(cx + 46, 380, 21, 15, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f472b6';
+                ctx.beginPath();
+                ctx.ellipse(cx - 44, 444, 26, 14, 0, 0, Math.PI * 2);
+                ctx.ellipse(cx + 44, 444, 26, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            return canvas;
+        }
+
+        // 將原圖（橫排四隻或四宮格）切割並去背，同時為第一隻羊染暖金色、第三隻雪球染粉紅色
+        function sliceOriginalImageToTextures(sourceImg, isCustomUpload = false) {
+            const w = sourceImg.width;
+            const h = sourceImg.height;
+            const isGrid2x2 = (h / w) > 0.72;
+
+            const slices = isGrid2x2
+                ? [
+                    { x: 0, y: 0, w: w * 0.5, h: h * 0.5 },
+                    { x: w * 0.5, y: 0, w: w * 0.5, h: h * 0.5 },
+                    { x: 0, y: h * 0.5, w: w * 0.5, h: h * 0.5 },
+                    { x: w * 0.5, y: h * 0.5, w: w * 0.5, h: h * 0.5 }
+                ]
+                : [
+                    { x: w * 0.02, y: isCustomUpload ? h * 0.14 : 0, w: w * 0.24, h: isCustomUpload ? h * 0.84 : h },
+                    { x: w * 0.26, y: isCustomUpload ? h * 0.14 : 0, w: w * 0.24, h: isCustomUpload ? h * 0.84 : h },
+                    { x: w * 0.50, y: isCustomUpload ? h * 0.14 : 0, w: w * 0.24, h: isCustomUpload ? h * 0.84 : h },
+                    { x: w * 0.74, y: isCustomUpload ? h * 0.14 : 0, w: w * 0.24, h: isCustomUpload ? h * 0.84 : h }
+                ];
+
+            return slices.map((rect, idx) => {
+                const c = document.createElement('canvas');
+                c.width = 512;
+                c.height = 512;
+                const ctx = c.getContext('2d');
+                ctx.clearRect(0, 0, 512, 512);
+
+                const scale = Math.min(460 / rect.w, 460 / rect.h);
+                const dw = rect.w * scale;
+                const dh = rect.h * scale;
+                const dx = (512 - dw) / 2;
+                const dy = (512 - dh) / 2;
+
+                ctx.drawImage(sourceImg, rect.x, rect.y, rect.w, rect.h, dx, dy, dw, dh);
+
+                // 若為用戶自行上傳的圖片，進行邊緣 Flood-Fill 智能去背與色彩微調
+                if (isCustomUpload) {
+                    const imgData = ctx.getImageData(0, 0, 512, 512);
+                    const data = imgData.data;
+
+                    // 取四角背景色平均
+                    const corners = [[4, 4], [507, 4], [4, 507], [507, 507]];
+                    let bgR = 0, bgG = 0, bgB = 0;
+                    corners.forEach(([px, py]) => {
+                        const i = (py * 512 + px) * 4;
+                        bgR += data[i];
+                        bgG += data[i + 1];
+                        bgB += data[i + 2];
+                    });
+                    bgR /= 4; bgG /= 4; bgB /= 4;
+
+                    // 廣度優先從外圍去除背景色，保護公仔內部淺色毛絨
+                    const visited = new Uint8Array(512 * 512);
+                    const queue = new Int32Array(512 * 512);
+                    let head = 0, tail = 0;
+
+                    for (let x = 0; x < 512; x++) {
+                        queue[tail++] = x;
+                        queue[tail++] = 511 * 512 + x;
+                    }
+                    for (let y = 1; y < 511; y++) {
+                        queue[tail++] = y * 512;
+                        queue[tail++] = y * 512 + 511;
+                    }
+
+                    while (head < tail) {
+                        const pos = queue[head++];
+                        if (visited[pos]) continue;
+                        visited[pos] = 1;
+
+                        const i = pos * 4;
+                        if (data[i + 3] < 20) continue;
+
+                        const dr = data[i] - bgR;
+                        const dg = data[i + 1] - bgG;
+                        const db = data[i + 2] - bgB;
+                        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+
+                        if (dist < 44) {
+                            data[i + 3] = 0;
+                            const px = pos % 512;
+                            const py = (pos - px) / 512;
+                            if (px > 0) queue[tail++] = pos - 1;
+                            if (px < 511) queue[tail++] = pos + 1;
+                            if (py > 0) queue[tail++] = pos - 512;
+                            if (py < 511) queue[tail++] = pos + 512;
+                        }
+                    }
+
+                    // 色彩調校：第 1 隻捲毛羊換暖金色，第 3 隻雪球換粉紅色（保護黑眼睛）
+                    for (let p = 0; p < 512 * 512; p++) {
+                        const i = p * 4;
+                        if (data[i + 3] < 50) continue;
+                        const r = data[i], g = data[i + 1], b = data[i + 2];
+                        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                        if (lum < 85) continue; // 保護黑眼珠與深色線條
+
+                        if (idx === 0) {
+                            data[i] = Math.min(255, r * 1.04 + 14);
+                            data[i + 1] = Math.min(255, g * 0.86 + 6);
+                            data[i + 2] = Math.min(255, b * 0.42);
+                        } else if (idx === 2) {
+                            data[i] = Math.min(255, r * 1.05 + 14);
+                            data[i + 1] = Math.min(255, g * 0.72);
+                            data[i + 2] = Math.min(255, b * 0.80);
+                        }
+                    }
+
+                    ctx.putImageData(imgData, 0, 0);
+                }
+
+                const texture = new THREE.CanvasTexture(c);
+                texture.needsUpdate = true;
+                return texture;
+            });
+        }
+
+        // 建立 3D 立體公仔立牌與金色旋轉底座
+        function createOriginalStandeeMesh(texture, index) {
+            const group = new THREE.Group();
+            group.userData = {
+                dollIndex: index,
+                baseY: 0,
+                jumpVelocity: 0,
+                phase: index * 1.3
+            };
+
+            // 金色喜慶旋轉底座
+            const baseGeo = new THREE.CylinderGeometry(1.18, 1.32, 0.24, 36);
+            const baseMat = new THREE.MeshStandardMaterial({
+                color: 0xf59e0b,
+                metalness: 0.45,
+                roughness: 0.25
+            });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = 0.12;
+            baseMesh.receiveShadow = true;
+            group.add(baseMesh);
+
+            // 紅色絨面圓墊
+            const padGeo = new THREE.CylinderGeometry(1.06, 1.06, 0.06, 36);
+            const padMat = new THREE.MeshStandardMaterial({
+                color: 0xdc2626,
+                roughness: 0.65
+            });
+            const padMesh = new THREE.Mesh(padGeo, padMat);
+            padMesh.position.y = 0.25;
+            group.add(padMesh);
+
+            // 多層疊加營造 3D 厚實立牌立體感
+            const planeGeo = new THREE.PlaneGeometry(2.65, 2.65);
+            const layers = 7;
+            const thickness = 0.16;
+
+            for (let l = 0; l < layers; l++) {
+                const t = l / (layers - 1);
+                const zOffset = (t - 0.5) * thickness;
+                const isFrontOrBack = (l === 0 || l === layers - 1);
+
+                const mat = new THREE.MeshStandardMaterial({
+                    map: texture,
+                    transparent: true,
+                    alphaTest: 0.15,
+                    color: isFrontOrBack ? 0xffffff : 0xfde68a,
+                    roughness: 0.45,
+                    metalness: 0.05,
+                    side: THREE.DoubleSide
+                });
+
+                const mesh = new THREE.Mesh(planeGeo, mat);
+                mesh.position.set(0, 1.52, zOffset);
+                mesh.castShadow = isFrontOrBack;
+                group.add(mesh);
+            }
+
+            return group;
+        }
+
+        // ==========================================
+        // 4. Three.js 3D 舞台場景與互動邏輯
+        // ==========================================
+        let scene, camera, renderer;
+        let dolls = [];
+        let flyingPackets = [];
+        let sparkles = [];
+        let cameraAngle = 0;
+        let targetCameraAngle = 0;
+        let isDragging = false;
+        let dragStartX = 0;
+        let pointerDownX = 0;
+        let pointerDownY = 0;
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // 溫暖明亮的三點燈光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+            dirLight.position.set(4, 9, 6);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            const rimLight = new THREE.DirectionalLight(0xfda4af, 0.45);
+            rimLight.position.set(-5, 5, -5);
+            scene.add(rimLight);
+
+            // 喜慶圓形大舞台地板
+            const stageGeo = new THREE.CylinderGeometry(4.2, 4.4, 0.3, 48);
+            const stageMat = new THREE.MeshStandardMaterial({
+                color: 0xffe4e6,
+                roughness: 0.6
+            });
+            const stageMesh = new THREE.Mesh(stageGeo, stageMat);
+            stageMesh.position.y = -0.15;
+            stageMesh.receiveShadow = true;
+            scene.add(stageMesh);
+
+            // 舞台金色外框環
+            const ringGeo = new THREE.TorusGeometry(4.25, 0.08, 16, 64);
+            const ringMat = new THREE.MeshStandardMaterial({
+                color: 0xfbbf24,
+                metalness: 0.6,
+                roughness: 0.2
+            });
+            const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+            ringMesh.rotation.x = Math.PI / 2;
+            ringMesh.position.y = 0.01;
+            scene.add(ringMesh);
+
+            // 漂浮金色新年星塵粒子
+            const starGeo = new THREE.OctahedronGeometry(0.07, 0);
+            const starMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+            for (let i = 0; i < 28; i++) {
+                const star = new THREE.Mesh(starGeo, starMat);
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 1.8 + Math.random() * 2.8;
+                star.position.set(
+                    Math.cos(angle) * dist,
+                    0.5 + Math.random() * 3.4,
+                    Math.sin(angle) * dist
+                );
+                star.userData = { speed: 0.5 + Math.random(), offset: Math.random() * 6 };
+                scene.add(star);
+                sparkles.push(star);
+            }
+
+            // 載入內建四隻可愛公仔畫作
+            const defaultCanvas = createDefaultFourDollsCanvas();
+            buildDollsFromImage(defaultCanvas, false);
+
+            // 綁定滑鼠與觸控事件
+            renderer.domElement.addEventListener('pointerdown', onPointerDown);
+            renderer.domElement.addEventListener('pointermove', onPointerMove);
+            renderer.domElement.addEventListener('pointerup', onPointerUp);
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function buildDollsFromImage(sourceImg, isCustomUpload = false) {
+            dolls.forEach(d => scene.remove(d));
+            dolls = [];
+
+            const textures = sliceOriginalImageToTextures(sourceImg, isCustomUpload);
+            textures.forEach((tex, idx) => {
+                const doll = createOriginalStandeeMesh(tex, idx);
+                doll.position.set(0, 0, 0);
+                doll.scale.set(1.24, 1.24, 1.24);
+                doll.visible = (idx === gameState.currentDollIndex);
+                scene.add(doll);
+                dolls.push(doll);
+            });
+            updatePageUI();
+        }
+
+        function updateCameraPosition() {
+            if (!camera) return;
+            const aspect = window.innerWidth / window.innerHeight;
+            const radius = aspect < 0.75 ? 7.6 : (aspect < 1.1 ? 6.8 : 6.1);
+            const height = aspect < 0.75 ? 2.35 : 2.05;
+            camera.position.x = Math.sin(cameraAngle) * radius;
+            camera.position.z = Math.cos(cameraAngle) * radius;
+            camera.position.y = height;
+            camera.lookAt(0, 1.55, 0);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updateCameraPosition();
+        }
+
+        function onPointerDown(e) {
+            isDragging = true;
+            dragStartX = e.clientX;
+            pointerDownX = e.clientX;
+            pointerDownY = e.clientY;
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging) return;
+            const deltaX = e.clientX - dragStartX;
+            dragStartX = e.clientX;
+            targetCameraAngle -= deltaX * 0.007;
+            targetCameraAngle = Math.max(-1.1, Math.min(1.1, targetCameraAngle));
+        }
+
+        function onPointerUp(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            const moveDist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+            if (moveDist < 12) {
+                handleSceneClick(e.clientX, e.clientY);
+            }
+        }
+
+        function handleSceneClick(clientX, clientY) {
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const activeDoll = dolls[gameState.currentDollIndex];
+            if (!activeDoll) return;
+
+            const intersects = raycaster.intersectObjects([activeDoll], true);
+            if (intersects.length > 0) {
+                triggerDollRedPacket(gameState.currentDollIndex);
+            }
+        }
+
+        // ==========================================
+        // 5. 切換分頁、噴發 3D 利是與祝賀詞彈窗
+        // ==========================================
+        function changeDollPage(step) {
+            const total = DOLL_NAMES.length;
+            gameState.currentDollIndex = (gameState.currentDollIndex + step + total) % total;
+
+            dolls.forEach((d, idx) => {
+                d.visible = (idx === gameState.currentDollIndex);
+                if (d.visible) {
+                    d.userData.jumpVelocity = 0.17;
+                }
+            });
+
+            targetCameraAngle = 0;
+            playBounceSound();
+            updatePageUI();
+        }
+
+        function updatePageUI() {
+            const idx = gameState.currentDollIndex;
+            const titleEl = document.getElementById('current-doll-title');
+            const indicatorEl = document.getElementById('page-indicator');
+            const dotsEl = document.getElementById('page-dots');
+
+            if (titleEl) {
+                titleEl.innerHTML = `<span>${DOLL_EMOJIS[idx]}</span><span>${DOLL_NAMES[idx]}</span>`;
+            }
+            if (indicatorEl) {
+                indicatorEl.textContent = `${idx + 1} / ${DOLL_NAMES.length}`;
+            }
+            if (dotsEl) {
+                dotsEl.innerHTML = DOLL_NAMES.map((_, i) =>
+                    `<span class="w-2 h-2 rounded-full transition-all ${i === idx ? 'bg-rose-600 scale-125' : 'bg-rose-200'}"></span>`
+                ).join('');
+            }
+        }
+
+        function triggerCurrentDoll() {
+            triggerDollRedPacket(gameState.currentDollIndex);
+        }
+
+        // 噴出 3D 利是封與金元寶粒子
+        function spawnRedPacketBurst() {
+            const packetGeo = new THREE.BoxGeometry(0.32, 0.44, 0.05);
+            const packetMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 });
+            const goldGeo = new THREE.SphereGeometry(0.12, 12, 12);
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 });
+
+            for (let i = 0; i < 14; i++) {
+                const isPacket = i % 2 === 0;
+                const mesh = new THREE.Mesh(isPacket ? packetGeo : goldGeo, isPacket ? packetMat : goldMat);
+                if (!isPacket) mesh.scale.set(1.4, 0.8, 0.9);
+                mesh.position.set(0, 1.8, 0.3);
+
+                const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.3;
+                const speed = 0.06 + Math.random() * 0.06;
+                mesh.userData = {
+                    vx: Math.cos(angle) * speed,
+                    vy: 0.14 + Math.random() * 0.09,
+                    vz: Math.sin(angle) * speed,
+                    rx: (Math.random() - 0.5) * 0.2,
+                    ry: (Math.random() - 0.5) * 0.2,
+                    life: 1.0
+                };
+                scene.add(mesh);
+                flyingPackets.push(mesh);
+            }
+        }
+
+        function showFloatingScore() {
+            const el = document.createElement('div');
+            el.className = 'score-float text-2xl sm:text-3xl font-black text-amber-400 drop-shadow-[0_2px_4px_rgba(153,27,27,0.9)]';
+            el.style.left = '50%';
+            el.style.top = '42%';
+            el.textContent = '🧧 +100';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1100);
+        }
+
+        function triggerDollRedPacket(dollIndex) {
+            const doll = dolls[dollIndex];
+            if (doll) {
+                doll.userData.jumpVelocity = 0.22;
+            }
+
+            // 隱藏提示橫幅
+            const hint = document.getElementById('hint-banner');
+            if (hint) hint.style.opacity = '0';
+
+            // 增加積分並噴發 3D 利是
+            gameState.score += 100;
+            document.getElementById('score-display').textContent = gameState.score;
+            spawnRedPacketBurst();
+            showFloatingScore();
+            playCelebrationSound();
+
+            // 挑選對應角色的祝賀詞（優先挑未學過的）
+            const roleBlessings = BLESSINGS.filter(b => b.dollIndex === dollIndex);
+            const unlearned = roleBlessings.filter(b => !gameState.learnedSet.has(b.id));
+            const pool = unlearned.length > 0 ? unlearned : roleBlessings;
+            const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+            gameState.currentBlessing = chosen;
+            gameState.learnedSet.add(chosen.id);
+            document.getElementById('learned-display').textContent = `${gameState.learnedSet.size} / ${BLESSINGS.length}`;
+
+            // 更新彈窗內容並顯示
+            document.getElementById('modal-doll-tag').textContent = `${DOLL_EMOJIS[dollIndex]} ${DOLL_NAMES[dollIndex]} 派利是！`;
+            document.getElementById('blessing-phrase').textContent = chosen.phrase;
+            document.getElementById('blessing-jyutping').textContent = chosen.jyutping;
+            document.getElementById('blessing-meaning').textContent = chosen.meaning;
+
+            const modal = document.getElementById('blessing-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            setTimeout(() => {
+                speakCurrentBlessing();
+            }, 280);
+        }
+
+        function closeBlessingModal() {
+            const modal = document.getElementById('blessing-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openCollectionModal() {
+            const listEl = document.getElementById('collection-list');
+            listEl.innerHTML = BLESSINGS.map(b => {
+                const learned = gameState.learnedSet.has(b.id);
+                return `
+                    <div onclick="speakText('${b.phrase}')" class="cursor-pointer bg-white hover:bg-amber-100/70 active:scale-[0.99] transition border-2 ${learned ? 'border-amber-400' : 'border-stone-200 opacity-75'} rounded-2xl p-3 flex items-center justify-between gap-3 shadow-sm">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-lg font-black text-red-700">${b.phrase}</span>
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${learned ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-100 text-stone-500'}">
+                                    ${learned ? '✅ 已收集' : '🔒 未解鎖'}
+                                </span>
+                            </div>
+                            <div class="text-xs font-bold text-amber-700 mt-0.5">${b.jyutping}</div>
+                            <div class="text-xs text-stone-600 mt-0.5">${b.meaning}</div>
+                        </div>
+                        <button class="w-10 h-10 shrink-0 rounded-full bg-amber-400 text-red-900 flex items-center justify-center text-lg shadow">
+                            🔊
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            const modal = document.getElementById('collection-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeCollectionModal() {
+            const modal = document.getElementById('collection-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ==========================================
+        // 6. 主動畫迴圈
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+
+            // 平滑更新攝影機水平角度
+            cameraAngle += (targetCameraAngle - cameraAngle) * 0.1;
+            updateCameraPosition();
+
+            // 更新當前展示公仔的可愛呼吸搖擺與跳躍物理
+            dolls.forEach((doll) => {
+                if (!doll.visible) return;
+
+                if (doll.userData.jumpVelocity !== 0 || doll.position.y > 0) {
+                    doll.position.y += doll.userData.jumpVelocity;
+                    doll.userData.jumpVelocity -= 0.014;
+                    doll.rotation.y += 0.12;
+                    if (doll.position.y <= 0) {
+                        doll.position.y = 0;
+                        doll.userData.jumpVelocity = 0;
+                    }
+                } else {
+                    doll.rotation.y = Math.sin(elapsed * 1.8) * 0.18;
+                    doll.rotation.z = Math.sin(elapsed * 2.6) * 0.035;
+                }
+            });
+
+            // 更新噴出的 3D 利是與金元寶粒子
+            for (let i = flyingPackets.length - 1; i >= 0; i--) {
+                const p = flyingPackets[i];
+                p.position.x += p.userData.vx;
+                p.position.y += p.userData.vy;
+                p.position.z += p.userData.vz;
+                p.userData.vy -= 0.007;
+                p.rotation.x += p.userData.rx;
+                p.rotation.y += p.userData.ry;
+                p.userData.life -= 0.018;
+                p.scale.setScalar(Math.max(0.01, p.userData.life));
+
+                if (p.userData.life <= 0) {
+                    scene.remove(p);
+                    flyingPackets.splice(i, 1);
+                }
+            }
+
+            // 更新背景金色星塵閃爍
+            sparkles.forEach(s => {
+                s.rotation.y += 0.02;
+                s.position.y += Math.sin(elapsed * s.userData.speed + s.userData.offset) * 0.003;
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        // 視窗載入完成後啟動 3D 舞台
+        window.onload = function() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+            initThreeScene();
+            animate();
+        };
+    </script>
+</body>
+</html>
